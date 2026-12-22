@@ -1,4 +1,4 @@
-This guide shows how to connect `seanime-kit` to an Android reader app like **Tarina** in 3 steps.
+This guide shows how to connect `seanime-kit` to **your Android or JVM reader app** in 3 steps.
 
 ---
 
@@ -9,7 +9,7 @@ Initialize `SeanimeKitManager` with your app's extensions folder and shared `OkH
 ```kotlin
 val seanimeManager = SeanimeKitManager(
     extensionsRoot = File(context.filesDir, "extensions/seanime"),
-    httpClient = tarinaOkHttpClient
+    httpClient = appOkHttpClient
 )
 ```
 
@@ -22,41 +22,41 @@ Map `seanime-kit` models to your app's domain models:
 ```kotlin
 class SeanimeSourceAdapter(
     private val seanimeSource: SeanimeSource
-) : Source {
+) : AppSource {
 
-    override suspend fun search(query: String, filters: List<FilterValue>, page: Int): PageResult<Manga> {
+    override suspend fun search(query: String, page: Int): PageResult<AppManga> {
         if (page > 1) return PageResult(emptyList(), hasNextPage = false)
         val items = seanimeSource.search(query).map { res ->
             if (res.image != null && res.imageHeaders.isNotEmpty()) {
                 SeanimeHeaderRegistry.put(res.image!!, res.imageHeaders)
             }
-            res.toTarinaManga()
+            res.toAppManga()
         }
         return PageResult(items = items, hasNextPage = false)
     }
 
-    override suspend fun getManga(id: String): Manga {
+    override suspend fun getManga(id: String): AppManga {
         val d = seanimeSource.getMangaDetails(id, enrichWithAniList = true)
         if (d.image != null && d.imageHeaders.isNotEmpty()) {
             SeanimeHeaderRegistry.put(d.image!!, d.imageHeaders)
         }
-        return d.toTarinaManga()
+        return d.toAppManga()
     }
 
-    override suspend fun getChapters(mangaId: String): List<Chapter> =
-        seanimeSource.getChapters(mangaId).map { it.toTarinaChapter() }
+    override suspend fun getChapters(mangaId: String): List<AppChapter> =
+        seanimeSource.getChapters(mangaId).map { it.toAppChapter() }
 
-    override suspend fun getPages(chapterId: String): List<Page> =
+    override suspend fun getPages(chapterId: String): List<AppPage> =
         seanimeSource.getPages(chapterId).map { p ->
             if (p.headers.isNotEmpty()) {
                 SeanimeHeaderRegistry.put(p.url, p.headers)
             }
-            Page(index = p.index, url = p.url, imageUrl = p.url)
+            AppPage(index = p.index, url = p.url, imageUrl = p.url)
         }
 }
 ```
 
-> **Note:** Seanime providers do not have `getPopular()` or `getLatestUpdates()` feeds—set `supportsPopular = false`, `supportsLatest = false`, `supportsSearch = true`, `supportsFilters = false` in `SourceFeatures`.
+> **Note:** Seanime providers do not have `getPopular()` or `getLatestUpdates()` feeds—mark `supportsPopular = false`, `supportsLatest = false`, `supportsSearch = true`, `supportsFilters = false` in your app's source capabilities.
 
 ---
 

@@ -29,7 +29,7 @@
 New to SeanimeKit? Start here:
 1. **[[Installation|Installation]]** — Add the `mvn-repo` URL and dependency to Gradle.
 2. **[[Quick Start|Quick-Start]]** — Copy-paste working Kotlin example (search → details → chapters → pages).
-3. **[[Tarina Integration|13-Tarina-Integration]]** — Wire `SeanimeKitManager` + `SeanimeSource` into an Android reader app.
+3. **[[Your App Integration|13-App-Integration]]** — Wire `SeanimeKitManager` + `SeanimeSource` into your Android reader app.
 
 ---
 
@@ -49,7 +49,7 @@ New to SeanimeKit? Start here:
 | [[10. Data Models & Types\|10-Data-Models-and-Types]] | Every Kotlin model and field explained |
 | [[11. Development & Testing\|11-Development-and-Testing]] | Running unit tests, debugging stripped TS, and publishing locally |
 | [[12. Security & Limitations\|12-Security-and-Limitations]] | Sandboxing, Cloudflare limits, and what the host app handles |
-| [[13. Tarina Integration\|13-Tarina-Integration]] | Step-by-step Android `Source` adapter + Coil header forwarding |
+| [[13. Your App Integration\|13-App-Integration]] | Step-by-step Android `Source` adapter + Coil header forwarding |
 | [[14. References\|14-References]] | Dependencies, release history, and Apache 2.0 license |
 
 ### Quick Guides

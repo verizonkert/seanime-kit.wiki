@@ -12,7 +12,7 @@
 - [[10. Data Models & Types|10-Data-Models-and-Types]]
 - [[11. Development & Testing|11-Development-and-Testing]]
 - [[12. Security & Limitations|12-Security-and-Limitations]]
-- [[13. Tarina Integration|13-Tarina-Integration]]
+- [[13. Your App Integration|13-App-Integration]]
 - [[14. References|14-References]]
 
 ### API REFERENCE
