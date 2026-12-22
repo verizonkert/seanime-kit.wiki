@@ -1,39 +1,56 @@
 # SeanimeKit Wiki
 
-Complete developer documentation for **SeanimeKit** (`com.github.verizonkert:seanime-kit`) — a standalone, UI-agnostic **Kotlin/JVM & Android** library for discovering, installing, and executing **Seanime-compatible JS/TS manga providers** inside a sandboxed **QuickJS** runtime (`quickjs-kt`), with strict `manga-provider` marketplace filtering and automatic no-login **AniList** metadata enrichment.
-
-> **Why `seanime-kit` exists:** Seanime's community marketplace hosts dozens of active manga providers written in JavaScript and TypeScript (`provider.js` / `provider.ts`), but Seanime itself runs them inside a Go/Goja server and relies on AniList for manga metadata. `seanime-kit` brings that same provider ecosystem to native Kotlin/Android and JVM apps behind a clean `suspend` API, with built-in TypeScript stripping and automatic AniList metadata enrichment.
+**SeanimeKit** (`com.github.verizonkert:seanime-kit`) lets any **Kotlin/JVM or Android app** run **Seanime manga extensions** (`provider.js` and `provider.ts`)—without needing Seanime's desktop server, Go, or Node.js.
 
 ---
 
-## Key Features
+## In Simple Terms: What Does It Do?
 
-- **Manga-Only Marketplace Filtering (`SeanimeRepoParser`):** Parses Seanime Marketplace JSON indexes (such as `Bas1874/Seanime-Marketplace`) or single `manifest.json` files and keeps **only** `type == "manga-provider"` entries (ignoring anime streams, torrents, and UI plugins).
-- **JavaScript & TypeScript Support (`TypeScriptStripper`):** Runs plain `.js` providers natively and strips TypeScript-only syntax from `.ts` providers at runtime—no Node.js or `esbuild` required.
-- **Sandboxed Per-Call QuickJS Execution (`SeanimeJsRuntime`):** Fresh QuickJS instance per call with `fetch()` (OkHttp + domain-migration POST redirect preservation), `LoadDoc()` (Jsoup Cheerio-style DOM), `$store` (persistent JSON store), `$getUserPreference`, `$sleep`, `URL`, `URLSearchParams`, `FormData`, `Buffer`, and `atob`/`btoa`.
-- **Automatic No-Login AniList Enrichment (`AniListMetadataEnricher`):** Because Seanime providers only return `title` + `image` + `chapters` + `pages`, `SeanimeSource.getMangaDetails()` queries AniList's public GraphQL API anonymously to fill `description`, `genres`, `status`, `author`, `artist`, `rating`, and fallback covers.
-- **Pluggable Networking & Updates (`SeanimeKitManager`):** Pass a custom `OkHttpClient` (for Cloudflare/CookieJar/DoH), persistent preferences, and check/apply updates from marketplace feeds.
+1. **Reads Seanime Repos (Manga Only):** Give it a Seanime Marketplace URL, and it filters out anime, torrents, and plugins so **only manga extensions** are shown.
+2. **Runs Both `.js` and `.ts` Extensions:** Executes JavaScript directly in an embedded QuickJS engine and automatically strips TypeScript syntax from `.ts` extensions.
+3. **Fills Missing Manga Details Automatically:** Seanime extensions only return a manga's title, cover, chapters, and pages. SeanimeKit quietly fetches the **synopsis, genres, author, artist, status, and rating** from AniList's public API (**no login needed**).
+
+```
+  Marketplace JSON ──► SeanimeRepoParser (keeps only manga-provider)
+                             │
+                             ▼
+                       SeanimeKitManager (downloads & saves provider.js + store.json)
+                             │
+                             ▼
+                       SeanimeSource
+                        ├── search() / getChapters() / getPages() ──► QuickJS (+ TypeScriptStripper)
+                        └── getMangaDetails() ──────────────────────► Provider + AniList (no login)
+```
 
 ---
 
-## Quick Navigation
+## 5-Minute Start
 
-| Section | Topic |
+New to SeanimeKit? Start here:
+1. **[[Installation|Installation]]** — Add the `mvn-repo` URL and dependency to Gradle.
+2. **[[Quick Start|Quick-Start]]** — Copy-paste working Kotlin example (search → details → chapters → pages).
+3. **[[Tarina Integration|13-Tarina-Integration]]** — Wire `SeanimeKitManager` + `SeanimeSource` into an Android reader app.
+
+---
+
+## Full Documentation
+
+| Section | What You'll Learn |
 | :--- | :--- |
-| [[01. Introduction\|01-Introduction]] | What SeanimeKit is, use cases, platforms, languages, and metadata enrichment |
-| [[02. Architecture\|02-Architecture]] | System architecture, project structure, core components, and lifecycle |
-| [[03. Installation & Setup\|03-Installation-and-Setup]] | Requirements, GitHub `mvn-repo` / `mavenLocal()` setup, Android & JVM integration |
-| [[04. Extension Repository System\|04-Extension-Repository-System]] | Marketplace JSON formats, `manifest.json`, and `SeanimeRepoParser` |
-| [[05. Extension Runtime & TypeScript Conversion\|05-Extension-Runtime-and-TypeScript-Conversion]] | QuickJS runtime, `SeanimeJsRuntime`, and `TypeScriptStripper` |
-| [[06. Host API Bindings\|06-Host-API-Bindings]] | `fetch`, `LoadDoc`, `$store`, `$getUserPreference`, `URL`, `FormData`, `Buffer` |
-| [[07. Extension System\|07-Extension-System]] | `Provider` JS/TS contract, `manifest.json`, and search → chapters → pages flow |
-| [[08. Extension Management\|08-Extension-Management]] | `SeanimeKitManager`, install, discovery, updates, persistent store, uninstall |
-| [[09. Source API & AniList Enrichment\|09-Source-API]] | `SeanimeSource` methods and `AniListMetadataEnricher` |
-| [[10. Data Models & Types\|10-Data-Models-and-Types]] | `SeanimeManifest`, `SeanimeSearchResult`, `SeanimeMangaDetails`, `SeanimeChapterDetails`, `SeanimeChapterPage` |
-| [[11. Development & Testing\|11-Development-and-Testing]] | Building from source, unit tests, debugging stripped TS/JS, and sample harnesses |
-| [[12. Security & Limitations\|12-Security-and-Limitations]] | Runtime isolation, Cloudflare limits, AniList title matching, and known constraints |
-| [[13. Tarina Integration\|13-Tarina-Integration]] | Integrating SeanimeKit into host apps like Tarina (`Source` + `ExtensionLoader` + Coil headers) |
-| [[14. References\|14-References]] | Repository, dependencies, release history, and Apache 2.0 license |
+| [[01. Introduction\|01-Introduction]] | Why SeanimeKit exists, what problems it solves, and supported platforms |
+| [[02. Architecture\|02-Architecture]] | How all 7 classes fit together and what happens on every call |
+| [[03. Installation & Setup\|03-Installation-and-Setup]] | Gradle setup, Android requirements, and image header tips |
+| [[04. Extension Repository System\|04-Extension-Repository-System]] | How `SeanimeRepoParser` reads Marketplace JSONs and filters manga-only |
+| [[05. Extension Runtime & TypeScript Conversion\|05-Extension-Runtime-and-TypeScript-Conversion]] | How QuickJS + `TypeScriptStripper` run `.js` and `.ts` files |
+| [[06. Host API Bindings\|06-Host-API-Bindings]] | Built-in globals (`fetch`, `LoadDoc`, `$store`, `URL`, `FormData`, `Buffer`) |
+| [[07. Extension System\|07-Extension-System]] | How a Seanime `Provider` script is structured and stored on disk |
+| [[08. Extension Management\|08-Extension-Management]] | Installing, listing, updating, and uninstalling extensions with `SeanimeKitManager` |
+| [[09. Source API & AniList Enrichment\|09-Source-API]] | How `SeanimeSource` + `AniListMetadataEnricher` build full manga details |
+| [[10. Data Models & Types\|10-Data-Models-and-Types]] | Every Kotlin model and field explained |
+| [[11. Development & Testing\|11-Development-and-Testing]] | Running unit tests, debugging stripped TS, and publishing locally |
+| [[12. Security & Limitations\|12-Security-and-Limitations]] | Sandboxing, Cloudflare limits, and what the host app handles |
+| [[13. Tarina Integration\|13-Tarina-Integration]] | Step-by-step Android `Source` adapter + Coil header forwarding |
+| [[14. References\|14-References]] | Dependencies, release history, and Apache 2.0 license |
 
-### Additional Guides
-- [[Repo JSON Examples\|Repo-JSON-Examples]] · [[Ecosystem & Repos\|Ecosystem-and-Repos]] · [[API Reference\|API-Reference]] · [[Troubleshooting\|Troubleshooting]]
+### Quick Guides
+- [[API Reference|API-Reference]] · [[Browse & Search|Browse-and-Search]] · [[Details & Reader|Details-and-Reader]] · [[Custom OkHttp & Cloudflare|Custom-OkHttp-and-Cloudflare]] · [[Troubleshooting|Troubleshooting]]

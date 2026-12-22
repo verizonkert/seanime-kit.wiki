@@ -1,64 +1,44 @@
-## System Architecture
+## How Everything Connects
 
-`seanime-kit` is structured as a clean, layered pipeline from remote marketplace JSON down to QuickJS execution and AniList metadata enrichment:
+SeanimeKit has **7 Kotlin files** organized into 4 simple layers:
 
 ```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                       Host App (Android / JVM)                          │
-└───────────────┬─────────────────────────────────────────┬───────────────┘
-                │                                         │
-                ▼                                         ▼
-┌───────────────────────────────┐         ┌───────────────────────────────┐
-│      SeanimeRepoParser        │         │      SeanimeKitManager        │
-│ • Fetches Marketplace JSON    │         │ • Installs/updates on disk    │
-│ • Filters type="manga-provider"         │ • Persists store.json         │
-└───────────────┬───────────────┘         │ • Caches SeanimeSource        │
-                │                         └───────────────┬───────────────┘
-                └───────────────────────┬─────────────────┘
-                                        ▼
-                        ┌───────────────────────────────┐
-                        │         SeanimeSource         │
-                        │ • search() + resolveImageUrl  │
-                        │ • getMangaDetails()           │
-                        │ • getChapters() / getPages()  │
-                        └───────┬───────────────┬───────┘
-                                │               │
-               ┌────────────────┘               └────────────────┐
-               ▼                                                 ▼
-┌──────────────────────────────┐                 ┌──────────────────────────────┐
-│      SeanimeJsRuntime        │                 │   AniListMetadataEnricher    │
-│ • TypeScriptStripper (.ts)   │                 │ • Public GraphQL (no login)  │
-│ • QuickJS sandbox per call   │                 │ • Fills desc/genres/staff    │
-│ • OkHttp fetch + Jsoup DOM   │                 │ • In-memory hit/miss cache   │
-└──────────────────────────────┘                 └──────────────────────────────┘
+  1. REPO LAYER          SeanimeRepoParser
+                         Fetches Marketplace JSON ──► keeps only "manga-provider"
+                                │
+  2. MANAGER LAYER       SeanimeKitManager
+                         Downloads & saves manifest.json + provider.js + store.json
+                         Checks for updates & caches SeanimeSource instances
+                                │
+  3. SOURCE LAYER        SeanimeSource + AniListMetadataEnricher
+                         Exposes search(), getMangaDetails(), getChapters(), getPages()
+                         Fills missing synopsis/genres/staff from AniList (no login)
+                                │
+  4. RUNTIME LAYER       SeanimeJsRuntime + TypeScriptStripper
+                         Strips .ts types if needed ──► runs in isolated QuickJS
+                         Provides fetch() (OkHttp) & LoadDoc() (Jsoup) to JS
 ```
 
-## Project Structure
+---
 
-```text
-seanime-kit/
-├── build.gradle.kts
-├── settings.gradle.kts
-├── gradle.properties
-├── LICENSE                                  # Apache License 2.0
-├── README.md
-└── src/
-    ├── main/kotlin/com/seanimekit/
-    │   ├── SeanimeModels.kt                 # Manifest, Search, Details, Chapter, Page, Update models
-    │   ├── SeanimeRepoParser.kt             # Marketplace / manifest.json parser (manga-provider only)
-    │   ├── SeanimeKitManager.kt             # Disk install, discovery, updates, store, source cache
-    │   ├── SeanimeSource.kt                 # High-level suspend Source API + image URL resolution
-    │   ├── SeanimeJsRuntime.kt              # QuickJS engine + fetch/LoadDoc/$store/Buffer/URL shims
-    │   ├── TypeScriptStripper.kt            # Token-aware TS-to-JS stripper for .ts providers
-    │   └── AniListMetadataEnricher.kt       # Anonymous AniList GraphQL metadata enricher
-    └── test/kotlin/com/seanimekit/
-        └── SeanimeKitTest.kt                # JUnit tests (JS, TS, LoadDoc, store, prefs, repo filter)
-```
+## What Happens Step-by-Step
 
-## Execution Lifecycle
+1. **User adds a repo URL** → `SeanimeRepoParser.fetchMangaExtensions(url)` downloads the JSON and returns only `manga-provider` entries.
+2. **User installs an extension** → `SeanimeKitManager.installFromRemote(ext)` downloads its `.js`/`.ts` script and saves it to `<extensionsRoot>/<id>/`.
+3. **User searches a title** → `source.search("Solo Leveling")` spins up a fresh QuickJS sandbox, runs `Provider.search()`, resolves relative cover URLs, and caches the result.
+4. **User opens Manga Details** → `source.getMangaDetails(id)` merges the provider's data with AniList's public GraphQL API so the user sees full synopsis, genres, author, artist, status, and rating.
+5. **User reads a chapter** → `source.getChapters(id)` lists chapters, and `source.getPages(chapterId)` returns image URLs + any required `Referer` headers.
 
-1. **Discovery (`SeanimeRepoParser`):** Fetch a Marketplace JSON or `manifest.json` URL and filter strictly to `type == "manga-provider"`.
-2. **Installation (`SeanimeKitManager`):** Download `payloadURI` (or read inline `payload`) and save `manifest.json` + `provider.js` to `<extensionsRoot>/<safeId>/`.
-3. **Instantiation (`getOrLoadSource`):** Build a `SeanimeSource` backed by `SeanimeJsRuntime` (with `FileKeyValueStore` at `store.json`, optional custom `OkHttpClient`, and preference callbacks).
-4. **Execution (`runProviderCall`):** On each call (`search`, `getChapters`, `getPages`, optional `getManga`), `SeanimeJsRuntime` creates a fresh QuickJS instance, binds host APIs, evaluates `HOST_SHIM_JS` + stripped provider code, awaits the returned Promise, and closes QuickJS.
-5. **Enrichment (`getMangaDetails`):** If the provider didn't return `description`, `genres`, or `status`, `AniListMetadataEnricher` queries AniList by `title` and `synonyms` and merges the metadata.
+---
+
+## Source Files Overview
+
+| File | Responsibility |
+| :--- | :--- |
+| `SeanimeModels.kt` | Data classes (`SeanimeManifest`, `SeanimeSearchResult`, `SeanimeMangaDetails`, `SeanimeChapterDetails`, `SeanimeChapterPage`) |
+| `SeanimeRepoParser.kt` | Parses Marketplace / `manifest.json` feeds and filters to `manga-provider` |
+| `SeanimeKitManager.kt` | Disk installation, discovery, `store.json` persistence, update checks, and source caching |
+| `SeanimeSource.kt` | Clean `suspend` API combining JS calls, cover URL resolution, and AniList enrichment |
+| `SeanimeJsRuntime.kt` | QuickJS engine + `fetch`, `LoadDoc`, `$store`, `URL`, `FormData`, `Buffer` shims |
+| `TypeScriptStripper.kt` | Strips TypeScript types from `.ts` providers before QuickJS evaluation |
+| `AniListMetadataEnricher.kt` | Anonymous AniList GraphQL lookup with in-memory hit/miss caching |
